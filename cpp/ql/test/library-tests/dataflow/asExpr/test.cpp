@@ -73,3 +73,9 @@ void test_parameters(
   int *p, // $ asParameter=p parameterNode=p
   int *&rp) { // $ asParameter=rp(*rp) parameterNode=rp(*rp)
 }
+
+void take_int(int);
+
+void test_reference_use(int &r) { // $ asParameter=r(*r) parameterNode=r(*r)
+  take_int(r); // $ asExpr=r asIndirectExpr=r SPURIOUS: numberOfNodes="r: 2"
+}
