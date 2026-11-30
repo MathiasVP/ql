@@ -237,6 +237,17 @@ private module Cached {
   }
 
   /**
+   * INTERNAL: Do not use.
+   *
+   * Holds if the value of the converted expression `e` is obtained after `ind`
+   * number of loads from the result of the instruction that computes `e`.
+   */
+  cached
+  predicate convertedExprHasIndirection(Expr e, int ind) {
+    convertedExprHasIndirection(_, e, _, ind)
+  }
+
+  /**
    * Gets `1` if `e` is an array whose value is obtained after `ind > 0` loads,
    * and `0` otherwise. Dereferencing an array first converts it to a pointer to
    * its first element, so `*buf` is the contents of `buf` (just like `buf`).
