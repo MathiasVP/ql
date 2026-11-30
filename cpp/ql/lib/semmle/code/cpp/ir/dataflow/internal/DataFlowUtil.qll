@@ -596,17 +596,43 @@ private predicate controls(IRGuardCondition g, Node n, boolean edge) {
  * in data flow and taint tracking.
  */
 module ParameterizedBarrierGuard<ParamSig P, WithParam<P>::guardChecksSig/4 guardChecks> {
-  bindingset[value, n]
+  /**
+   * Gets the number of loads that are needed to obtain the value of the
+   * converted expression `e` from the result of the instruction that computes
+   * `e`. This is `1` when `e` denotes an object, such as the qualifier `x` in
+   * `x.f()`, since the instruction that computes `e` produces the address of
+   * the object.
+   */
+  bindingset[e]
   pragma[inline_late]
-  private predicate convertedExprHasValueNumber(ValueNumber value, Node n) {
+  private int getNumberOfLoads(Expr e) {
+    if convertedExprHasIndirection(e, 1) then result = 1 else result = 0
+  }
+
+  bindingset[value, numberOfLoads, n]
+  pragma[inline_late]
+  private predicate convertedExprHasValueNumber(ValueNumber value, int numberOfLoads, Node n) {
     exists(Expr e |
       e = value.getAnInstruction().getConvertedResultExpression() and
-      n.asConvertedExpr() = e
+      n.asConvertedExpr() = e and
+      getNumberOfLoads(e) = numberOfLoads
     )
   }
 
-  private predicate guardChecksNode(IRGuardCondition g, Node n, boolean branch, P p) {
-    guardChecks(g, n.asOperand().getDef().getConvertedResultExpression(), branch, p)
+  /**
+   * Holds if `g` validates the expression `e` upon evaluating to `branch`, and
+   * `n` is the operand node (if `numberOfLoads = 0`) or the indirect operand
+   * node that represents the value of `e`.
+   */
+  private predicate guardChecksNode(
+    IRGuardCondition g, Node n, boolean branch, int numberOfLoads, P p
+  ) {
+    exists(Expr e, Operand op |
+      guardChecks(g, e, branch, p) and
+      numberOfLoads = getNumberOfLoads(e) and
+      nodeHasOperand(n, op, numberOfLoads) and
+      op.getDef().getConvertedResultExpression() = e
+    )
   }
 
   /**
@@ -643,14 +669,14 @@ module ParameterizedBarrierGuard<ParamSig P, WithParam<P>::guardChecksSig/4 guar
    * NOTE: If an indirect expression is tracked, use `getAnIndirectBarrierNode` instead.
    */
   Node getABarrierNode(P p) {
-    exists(IRGuardCondition g, ValueNumber value, boolean edge |
-      convertedExprHasValueNumber(value, result) and
-      guardChecks(g,
-        pragma[only_bind_into](value.getAnInstruction().getConvertedResultExpression()), edge, p) and
+    exists(IRGuardCondition g, ValueNumber value, boolean edge, Expr e |
+      e = value.getAnInstruction().getConvertedResultExpression() and
+      convertedExprHasValueNumber(value, getNumberOfLoads(e), result) and
+      guardChecks(g, pragma[only_bind_into](e), edge, p) and
       controls(g, result, edge)
     )
     or
-    result = SsaImpl::BarrierGuard<P, guardChecksNode/4>::getABarrierNode(p)
+    result = SsaImpl::BarrierGuardWithIntParam<P, guardChecksNode/5>::getABarrierNode(_, p)
   }
 
   /**
