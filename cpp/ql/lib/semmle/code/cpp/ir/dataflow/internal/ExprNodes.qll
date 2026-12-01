@@ -210,10 +210,11 @@ private module Cached {
   private predicate indirectExprNodeShouldBeIndirectOperand(
     IndirectOperand node, Expr e, int n, int indirectionIndex, int ind
   ) {
-    exists(Instruction def |
-      node.hasOperandAndIndirectionIndex(unique( | | getAUse(def)), indirectionIndex) and
-      e = getConvertedResultExpression(def, n) and
-      ind = 0
+    exists(Instruction def, int nodeIndex |
+      node.hasOperandAndIndirectionIndex(getExprOperand(def), nodeIndex) and
+      convertedExprHasIndirection(def, e, n, ind) and
+      indirectionIndex = nodeIndex - ind and
+      indirectionIndex > 0
     )
   }
 
@@ -343,10 +344,11 @@ private module Cached {
     IndirectInstruction node, Expr e, int n, int indirectionIndex, int ind
   ) {
     not indirectExprNodeShouldBeIndirectOperand(_, e, n, indirectionIndex, _) and
-    exists(Instruction instr |
-      node.hasInstructionAndIndirectionIndex(instr, indirectionIndex) and
-      e = getConvertedResultExpression(instr, n) and
-      ind = 0
+    exists(Instruction instr, int nodeIndex |
+      node.hasInstructionAndIndirectionIndex(instr, nodeIndex) and
+      convertedExprHasIndirection(instr, e, n, ind) and
+      indirectionIndex = nodeIndex - ind and
+      indirectionIndex > 0
     )
   }
 

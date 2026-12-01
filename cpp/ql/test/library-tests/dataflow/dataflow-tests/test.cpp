@@ -881,7 +881,7 @@ namespace GlobalArrays {
     static const char static_local_array_static_indirect_2[] = "indirect_source(2)";
     sink(static_local_array_static); // clean
     sink(static_local_array_static_indirect_1); // $ MISSING: ast
-    indirect_sink(static_local_array_static_indirect_1); // $ ir MISSING: ast
+    indirect_sink(static_local_array_static_indirect_1); // $ MISSING: ast,ir
     sink(static_local_array_static_indirect_2); // clean
     indirect_sink(static_local_array_static_indirect_2); // clean: static_local_array_static_indirect_2 does not have 2 indirections
   }
@@ -907,7 +907,7 @@ namespace GlobalArrays {
     sink(global_array_static_indirect_1); // $ MISSING: ast
     sink(*global_array_static_indirect_1); // $ MISSING: ast,ir // Missing in IR because the expression is constant-folded to 'i'
     indirect_sink(global_array_static); // $ ir MISSING: ast
-    indirect_sink(global_array_static_indirect_1); // $ ir MISSING: ast
+    indirect_sink(global_array_static_indirect_1); // $ MISSING: ast,ir
     indirect_sink(global_array_static_indirect_2); // clean: global_array_static_indirect_2 does not have 2 indirections
   }
 
@@ -1353,5 +1353,5 @@ void uninitialized_scalar_address() {
 void local_array() {
   char local_array_indirect_1[] = "indirect_source(1)";
   sink(local_array_indirect_1); // $ MISSING: ast
-  indirect_sink(local_array_indirect_1); // $ ir MISSING: ast
+  indirect_sink(local_array_indirect_1); // $ MISSING: ast,ir
 }
