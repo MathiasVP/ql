@@ -185,12 +185,24 @@ private module Cached {
     result = asDefinitionImpl0(store)
   }
 
+  /**
+   * Gets the instruction that computes the `n`'th expression in the conversion
+   * chain of `instr` (see `getConvertedResultExpression`).
+   */
+  private Instruction getConvertedResultInstruction(Instruction instr, int n) {
+    result = instr and n = 0
+    or
+    exists(Operand operand | conversionFlow(operand, instr, false, false) |
+      result = getConvertedResultInstruction(operand.getDef(), n - 1)
+    )
+  }
+
   /** Holds if `node` is an `OperandNode` that should map `node.asExpr()` to `e`. */
   private predicate exprNodeShouldBeOperand(OperandNode node, Expr e, int n) {
     not exprNodeShouldBeIndirectOperand(_, e, n, _) and
     exists(Instruction def |
-      unique( | | getAUse(def)) = node.getOperand() and
-      e = getConvertedResultExpression(def, n)
+      getExprOperand(def) = node.getOperand() and
+      convertedExprHasIndirection(def, e, n, 0)
     )
   }
 
@@ -211,53 +223,51 @@ private module Cached {
   }
 
   /**
-   * Holds if `node` is an indirect operand whose operand is an argument, and
-   * the `n`'th expression associated with the operand is `e`.
+   * Holds if `e` is the `n`'th expression in the conversion chain of `def`, and
+   * the value of `e` is obtained after `ind` number of loads from the result of
+   * `def`.
    */
-  private predicate isIndirectOperandOfArgument(
-    IndirectOperand node, ArgumentOperand operand, Expr e, int n
-  ) {
-    node.hasOperandAndIndirectionIndex(operand, 1) and
-    e = getConvertedResultExpression(operand.getDef(), n)
-  }
-
-  /**
-   * Holds if `opFrom` is an operand to a conversion, and `opTo` is the unique
-   * use of the conversion.
-   */
-  private predicate isConversionStep(Operand opFrom, Operand opTo) {
-    exists(Instruction mid |
-      conversionFlow(opFrom, mid, false, false) and
-      opTo = unique( | | getAUse(mid))
+  private predicate convertedExprHasIndirection(Instruction def, Expr e, int n, int ind) {
+    e = getConvertedResultExpression(def, n) and
+    exists(Instruction i |
+      i = getConvertedResultInstruction(def, n) and
+      if i.isGLValue() then ind = 1 else ind = 0
     )
   }
 
   /**
-   * Holds if an operand that satisfies `isIRTempVariable` flows to `op`
-   * through a (possibly empty) sequence of conversions.
+   * Gets the operand that uses the result of `def`. This is the unique use of
+   * `def`, except in the case described below.
    */
-  private predicate irTempOperandConversionFlows(Operand op) {
-    isIRTempVariable(op)
+  private Operand getExprOperand(Instruction def) {
+    result = unique( | | getAUse(def))
     or
-    exists(Operand mid |
-      irTempOperandConversionFlows(mid) and
-      isConversionStep(mid, op)
-    )
+    // When a class prvalue is the qualifier of a member function call (such as
+    // `get()` in `get().f()`), IR construction stores the prvalue in a
+    // temporary `IRVariable` and passes the address of the temporary as the
+    // qualifier. The `VariableAddressInstruction` that computes this address
+    // has the qualifier as its `getConvertedResultExpression` result, but it
+    // has two uses: the `StoreInstruction` that initializes the temporary, and
+    // the qualifier argument. So we use the argument. Since the
+    // `VariableAddressInstruction` is a glvalue, `asExpr` of the qualifier is
+    // then the temporary object rather than its address.
+    //
+    // A prvalue that is bound to a reference parameter is also stored in a
+    // temporary, but the address of the temporary reaches the argument through
+    // conversions (such as the `CopyValueInstruction` for the
+    // `ReferenceToExpr`), and the last of these has the argument as its unique
+    // use.
+    not exists(unique( | | getAUse(def))) and
+    result = unique(ArgumentOperand arg | arg = getAUse(def)) and
+    isIRTempVariable(result)
   }
 
   /** Holds if `node` should be an `IndirectOperand` that maps `node.asExpr()` to `e`. */
   private predicate exprNodeShouldBeIndirectOperand(IndirectOperand node, Expr e, int n, int ind) {
-    ind = 1 and
-    exists(ArgumentOperand operand |
-      // When an argument (qualifier or positional) is a prvalue and the
-      // parameter (qualifier or positional) is a (const) reference, IR
-      // construction introduces a temporary `IRVariable`. The `VariableAddress`
-      // instruction has the argument as its `getConvertedResultExpression`
-      // result. However, the instruction actually represents the _address_ of
-      // the argument. So to fix this mismatch, we have the indirection of the
-      // `VariableAddressInstruction` map to the expression.
-      isIndirectOperandOfArgument(node, operand, e, n) and
-      irTempOperandConversionFlows(operand)
+    exists(Instruction def |
+      ind > 0 and
+      node.hasOperandAndIndirectionIndex(getExprOperand(def), ind) and
+      convertedExprHasIndirection(def, e, n, ind)
     )
   }
 
@@ -276,7 +286,7 @@ private module Cached {
     not exprNodeShouldBeOperand(_, e, n) and
     not exprNodeShouldBeIndirectOutNode(_, e, n) and
     not exprNodeShouldBeIndirectOperand(_, e, n, _) and
-    e = getConvertedResultExpression(node.asInstruction(), n)
+    convertedExprHasIndirection(node.asInstruction(), e, n, 0)
   }
 
   /**
