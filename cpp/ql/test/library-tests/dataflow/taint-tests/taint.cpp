@@ -1001,5 +1001,5 @@ void test_strsafe() {
 }
 
 void test_TaintInheritingContent_temporary() {
-	sink(source(true).flowFromObject); // $ MISSING: ast,ir
+	sink(source(true).flowFromObject); // $ ir MISSING: ast
 }
