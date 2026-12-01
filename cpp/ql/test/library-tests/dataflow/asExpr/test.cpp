@@ -2,7 +2,7 @@ void take_const_ref_int(const int &);
 
 void test_materialize_temp_int()
 {
-  take_const_ref_int(42); // $ asExpr=42(*42) SPURIOUS: asIndirectExpr=42
+  take_const_ref_int(42); // $ asExpr=42(*42)
 }
 
 struct A {};
@@ -11,7 +11,7 @@ A get();
 void take_const_ref(const A &);
 
 void test1(){
-  take_const_ref(get()); // $ asExpr="call to get(*call to get)" SPURIOUS: asIndirectExpr="call to get"
+  take_const_ref(get()); // $ asExpr="call to get(*call to get)"
 }
 
 void take_ref(A &);
@@ -19,7 +19,7 @@ void take_ref(A &);
 A& get_ref();
 
 void test2() {
-  take_ref(get_ref()); // $ asExpr="call to get_ref" asIndirectExpr="call to get_ref" SPURIOUS: asExpr="call to get_ref(*call to get_ref)" numberOfNodes="call to get_ref: 2"
+  take_ref(get_ref()); // $ asExpr="call to get_ref" asIndirectExpr="call to get_ref"
 }
 
 struct S {

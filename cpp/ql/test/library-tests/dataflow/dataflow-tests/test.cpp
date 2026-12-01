@@ -892,7 +892,7 @@ namespace GlobalArrays {
     static const char* static_local_pointer_static_indirect_2 = "indirect_source(2)";
     sink(static_local_pointer_static); // clean
     sink(static_local_pointer_static_indirect_1); // clean
-    indirect_sink(static_local_pointer_static_indirect_1); // $ ir MISSING: ast
+    indirect_sink(static_local_pointer_static_indirect_1); // $ MISSING: ast,ir
     sink(static_local_pointer_static_indirect_2); // clean: static_local_pointer_static_indirect_2 does not have 2 indirections
     indirect_sink(static_local_pointer_static_indirect_2); // clean: static_local_pointer_static_indirect_2 does not have 2 indirections
   }
@@ -918,7 +918,7 @@ namespace GlobalArrays {
   void test8() {
     sink(global_pointer_static); // clean
     sink(global_pointer_static_indirect_1); // clean
-    indirect_sink(global_pointer_static_indirect_1); // $ ir MISSING: ast
+    indirect_sink(global_pointer_static_indirect_1); // $ MISSING: ast,ir
     sink(global_pointer_static_indirect_2); // clean: global_pointer_static_indirect_2 does not have 2 indirections
     indirect_sink(global_pointer_static_indirect_2); // clean: global_pointer_static_indirect_2 does not have 2 indirections
   }

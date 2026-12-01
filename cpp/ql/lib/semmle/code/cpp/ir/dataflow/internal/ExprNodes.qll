@@ -364,7 +364,13 @@ private module Cached {
     final Expr getConvertedExpr(int n) { this.hasConvertedExpr(result, n, _) }
 
     /** Gets the non-conversion expression corresponding to this node, if any. */
-    final Expr getExpr(int n) { result = this.getConvertedExpr(n).getUnconverted() }
+    final Expr getExpr(int n) {
+      exists(Expr e, int ind |
+        this.hasConvertedExpr(e, n, ind) and
+        result = e.getUnconverted() and
+        isLeastConvertedIndirection(result, ind)
+      )
+    }
   }
 
   /**
@@ -388,12 +394,19 @@ private module Cached {
     exists(Expr e | exprNodeShouldBe(e, n, ind) and u = e.getUnconverted())
   }
 
+  private predicate isLeastConvertedIndirection(Expr u, int ind) {
+    exists(int n |
+      unconvertedExprNodeShouldBe(u, n, ind) and
+      not unconvertedExprNodeShouldBe(u, n + 1, _)
+    )
+  }
+
   private class InstructionExprNode extends ExprNodeBase, InstructionNode {
     InstructionExprNode() {
       exists(Expr e, int n, Expr unconv |
         exprNodeShouldBeInstruction(this, e, n) and
         unconv = e.getUnconverted() and
-        not unconvertedExprNodeShouldBe(unconv, n + 1, _)
+        not unconvertedExprNodeShouldBe(unconv, n + 1, 0)
       )
     }
 
@@ -407,7 +420,7 @@ private module Cached {
       exists(Expr e, int n, Expr unconv |
         exprNodeShouldBeOperand(this, e, n) and
         unconv = e.getUnconverted() and
-        not unconvertedExprNodeShouldBe(unconv, n + 1, _)
+        not unconvertedExprNodeShouldBe(unconv, n + 1, 0)
       )
     }
 
@@ -434,7 +447,11 @@ private module Cached {
 
     /** Gets the non-conversion expression corresponding to this node, if any. */
     final Expr getExpr(int n, int indirectionIndex) {
-      result = this.getConvertedExpr(n, indirectionIndex).getUnconverted()
+      exists(Expr e, int ind |
+        this.hasConvertedExpr(e, n, indirectionIndex, ind) and
+        result = e.getUnconverted() and
+        isLeastConvertedIndirection(result, ind)
+      )
     }
   }
 
@@ -541,7 +558,13 @@ private module Cached {
   }
 
   private class IndirectOperandExprNode extends ExprNodeBase instanceof IndirectOperand {
-    IndirectOperandExprNode() { exprNodeShouldBeIndirectOperand(this, _, _, _) }
+    IndirectOperandExprNode() {
+      exists(Expr e, int n, int ind, Expr unconv |
+        exprNodeShouldBeIndirectOperand(this, e, n, ind) and
+        unconv = e.getUnconverted() and
+        not unconvertedExprNodeShouldBe(unconv, n + 1, ind)
+      )
+    }
 
     final override predicate hasConvertedExpr(Expr e, int n, int ind) {
       exprNodeShouldBeIndirectOperand(this, e, n, ind)
