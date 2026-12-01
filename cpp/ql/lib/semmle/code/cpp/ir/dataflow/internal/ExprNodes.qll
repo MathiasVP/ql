@@ -352,6 +352,14 @@ private module Cached {
     )
   }
 
+  /**
+   * Holds if the conversions up to `e` dereference the underlying reference.
+   * Such a converted value must not also represent the reference itself.
+   */
+  private predicate dereferencesReference(Expr e) {
+    e = any(ReferenceDereferenceExpr rd).getConversion*()
+  }
+
   abstract private class ExprNodeBase extends Node {
     /**
      * Holds if `e` is the `n`'th expression corresponding to this node, and the
@@ -371,7 +379,8 @@ private module Cached {
       exists(Expr e, int ind |
         this.hasConvertedExpr(e, n, ind) and
         result = e.getUnconverted() and
-        isLeastConvertedIndirection(result, ind)
+        isLeastConvertedIndirection(result, ind) and
+        not dereferencesReference(e)
       )
     }
   }
@@ -396,7 +405,11 @@ private module Cached {
 
   pragma[nomagic]
   private predicate unconvertedExprNodeShouldBe(Expr u, int n, int ind) {
-    exists(Expr e | exprNodeShouldBe(e, n, ind) and u = e.getUnconverted())
+    exists(Expr e |
+      exprNodeShouldBe(e, n, ind) and
+      not dereferencesReference(e) and
+      u = e.getUnconverted()
+    )
   }
 
   private predicate isLeastConvertedIndirection(Expr u, int ind) {
@@ -455,7 +468,8 @@ private module Cached {
       exists(Expr e, int ind |
         this.hasConvertedExpr(e, n, indirectionIndex, ind) and
         result = e.getUnconverted() and
-        isLeastConvertedIndirection(result, ind)
+        isLeastConvertedIndirection(result, ind) and
+        not dereferencesReference(e)
       )
     }
   }
@@ -482,33 +496,11 @@ private module Cached {
   private module IndirectNodeToIndirectExpr<IndirectNodeToIndirectExprSig Sig> {
     import Sig
 
-    /**
-     * This predicate shifts the indirection index by one when `conv` is a
-     * `ReferenceDereferenceExpr`.
-     *
-     * This is necessary because `ReferenceDereferenceExpr` is a conversion
-     * in the AST, but appears as a `LoadInstruction` in the IR.
-     */
-    bindingset[e, indirectionIndex]
-    private predicate adjustForReference(
-      Expr e, int indirectionIndex, Expr conv, int adjustedIndirectionIndex
-    ) {
-      conv.(ReferenceDereferenceExpr).getExpr() = e and
-      adjustedIndirectionIndex = indirectionIndex - 1
-      or
-      not conv instanceof ReferenceDereferenceExpr and
-      conv = e and
-      adjustedIndirectionIndex = indirectionIndex
-    }
-
     /** Holds if `node` should be an `IndirectExprNode`. */
     predicate charpred(IndirectNode node) {
       exists(Expr e, int n, int indirectionIndex, int ind |
         indirectNodeHasIndirectExpr(node, e, n, indirectionIndex, ind) and
-        not exists(Expr conv, int adjustedIndirectionIndex |
-          adjustForReference(e, indirectionIndex, conv, adjustedIndirectionIndex) and
-          indirectExprNodeShouldBe(conv, n + 1, adjustedIndirectionIndex, ind)
-        )
+        not indirectExprNodeShouldBe(e, n + 1, indirectionIndex, ind)
       )
     }
   }

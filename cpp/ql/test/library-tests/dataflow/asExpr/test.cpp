@@ -77,5 +77,5 @@ void test_parameters(
 void take_int(int);
 
 void test_reference_use(int &r) { // $ asParameter=r(*r) parameterNode=r(*r)
-  take_int(r); // $ asExpr=r asIndirectExpr=r SPURIOUS: numberOfNodes="r: 2"
+  take_int(r); // $ asExpr=r asIndirectExpr=r
 }
