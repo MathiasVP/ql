@@ -185,12 +185,24 @@ private module Cached {
     result = asDefinitionImpl0(store)
   }
 
+  /**
+   * Gets the instruction that computes the `n`'th expression in the conversion
+   * chain of `instr` (see `getConvertedResultExpression`).
+   */
+  private Instruction getConvertedResultInstruction(Instruction instr, int n) {
+    result = instr and n = 0
+    or
+    exists(Operand operand | conversionFlow(operand, instr, false, false) |
+      result = getConvertedResultInstruction(operand.getDef(), n - 1)
+    )
+  }
+
   /** Holds if `node` is an `OperandNode` that should map `node.asExpr()` to `e`. */
   private predicate exprNodeShouldBeOperand(OperandNode node, Expr e, int n) {
     not exprNodeShouldBeIndirectOperand(_, e, n, _) and
     exists(Instruction def |
       getExprOperand(def) = node.getOperand() and
-      e = getConvertedResultExpression(def, n)
+      convertedExprHasIndirection(def, e, n, 0)
     )
   }
 
@@ -249,61 +261,24 @@ private module Cached {
   }
 
   /**
-   * Holds if `node` is an indirect operand whose operand is an argument, and
-   * the `n`'th expression associated with the operand is `e`.
+   * Holds if `e` is the `n`'th expression in the conversion chain of `def`, and
+   * the value of `e` is obtained after `ind` number of loads from the result of
+   * `def`.
    */
-  private predicate isIndirectOperandOfArgument(
-    IndirectOperand node, ArgumentOperand operand, Expr e, int n
-  ) {
-    node.hasOperandAndIndirectionIndex(operand, 1) and
-    e = getConvertedResultExpression(operand.getDef(), n)
-  }
-
-  /**
-   * Holds if `opFrom` is an operand to a conversion, and `opTo` is the unique
-   * use of the conversion.
-   */
-  private predicate isConversionStep(Operand opFrom, Operand opTo) {
-    exists(Instruction mid |
-      conversionFlow(opFrom, mid, false, false) and
-      opTo = unique( | | getAUse(mid))
-    )
-  }
-
-  /**
-   * Holds if an operand that satisfies `isIRTempVariable` flows to `op`
-   * through a (possibly empty) sequence of conversions.
-   */
-  private predicate irTempOperandConversionFlows(Operand op) {
-    isIRTempVariable(op)
-    or
-    exists(Operand mid |
-      irTempOperandConversionFlows(mid) and
-      isConversionStep(mid, op)
+  private predicate convertedExprHasIndirection(Instruction def, Expr e, int n, int ind) {
+    e = getConvertedResultExpression(def, n) and
+    exists(Instruction i |
+      i = getConvertedResultInstruction(def, n) and
+      if i.isGLValue() then ind = 1 else ind = 0
     )
   }
 
   /** Holds if `node` should be an `IndirectOperand` that maps `node.asExpr()` to `e`. */
   private predicate exprNodeShouldBeIndirectOperand(IndirectOperand node, Expr e, int n, int ind) {
-    ind = 1 and
-    exists(ArgumentOperand operand |
-      // When an argument (qualifier or positional) is a prvalue and the
-      // parameter (qualifier or positional) is a (const) reference, IR
-      // construction introduces a temporary `IRVariable`. The `VariableAddress`
-      // instruction has the argument as its `getConvertedResultExpression`
-      // result. However, the instruction actually represents the _address_ of
-      // the argument. So to fix this mismatch, we have the indirection of the
-      // `VariableAddressInstruction` map to the expression.
-      isIndirectOperandOfArgument(node, operand, e, n) and
-      irTempOperandConversionFlows(operand)
-    )
-    or
-    // Similarly, when a temporary is accessed (see `getTemporaryAccessOperand`),
-    // we have the indirection of the access map to the expression.
-    ind = 1 and
     exists(Instruction def |
-      node.hasOperandAndIndirectionIndex(getTemporaryAccessOperand(def), 1) and
-      e = getConvertedResultExpression(def, n)
+      ind > 0 and
+      node.hasOperandAndIndirectionIndex(getExprOperand(def), ind) and
+      convertedExprHasIndirection(def, e, n, ind)
     )
   }
 
@@ -322,7 +297,7 @@ private module Cached {
     not exprNodeShouldBeOperand(_, e, n) and
     not exprNodeShouldBeIndirectOutNode(_, e, n) and
     not exprNodeShouldBeIndirectOperand(_, e, n, _) and
-    e = getConvertedResultExpression(node.asInstruction(), n)
+    convertedExprHasIndirection(node.asInstruction(), e, n, 0)
   }
 
   /**
