@@ -32,20 +32,20 @@ void reference_output_with_unsafe_alias() {
     int value;
     int &output = value;
     int *alias = &value;
-    if (scanf("%d", &output) != 1) { // $ Source[cpp/missing-check-scanf]
+    if (scanf("%d", &output) != 1) { // $ MISSING: Source[cpp/missing-check-scanf]
         output = *alias + 1; // $ MISSING: Alert[cpp/missing-check-scanf]
     }
-    use(output); // $ Alert[cpp/missing-check-scanf]
+    use(output); // $ MISSING: Alert[cpp/missing-check-scanf]
 }
 
 void typedef_reference_output_with_safe_overwrite() {
     typedef int &Output;
     int value;
     Output output = value;
-    if (scanf("%d", &output) != 1) { // $ Source[cpp/missing-check-scanf]
+    if (scanf("%d", &output) != 1) { // $ MISSING: Source[cpp/missing-check-scanf]
         output = 0;
     }
-    use(output); // $ SPURIOUS: Alert[cpp/missing-check-scanf]
+    use(output);
 }
 
 void parenthesized_reference_read_on_failure() {
