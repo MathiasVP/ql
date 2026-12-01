@@ -999,3 +999,7 @@ void test_strsafe() {
 		sink(*dest); // clean
 	}
 }
+
+void test_TaintInheritingContent_temporary() {
+	sink(source(true).flowFromObject); // $ MISSING: ast,ir
+}
