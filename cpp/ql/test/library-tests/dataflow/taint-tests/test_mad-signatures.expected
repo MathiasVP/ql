@@ -28342,6 +28342,8 @@ getParameterTypeName
 | taint.cpp:889:6:889:24 | StringCchVPrintfExA | 5 | const char * |
 | taint.cpp:889:6:889:24 | StringCchVPrintfExA | 6 | va_list |
 | taint.cpp:889:6:889:24 | StringCchVPrintfExA | 6 | void * |
+| taint.cpp:1003:8:1003:8 | operator= | 0 | const TaintInheritingContentObjectWithDestructor & |
+| taint.cpp:1008:44:1008:49 | source | 0 | char |
 | thread.cpp:4:6:4:9 | sink | 0 | int |
 | thread.cpp:6:8:6:8 | operator= | 0 | S && |
 | thread.cpp:6:8:6:8 | operator= | 0 | const S & |

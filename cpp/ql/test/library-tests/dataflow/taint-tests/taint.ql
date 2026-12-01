@@ -88,7 +88,9 @@ module IRTest {
       exists(Struct o, Field f |
         this.getField() = f and
         f = o.getAField() and
-        o.hasGlobalName("TaintInheritingContentObject") and
+        o.hasGlobalName([
+            "TaintInheritingContentObject", "TaintInheritingContentObjectWithDestructor"
+          ]) and
         f.hasName("flowFromObject") and
         this.getIndirectionIndex() = 1
       )

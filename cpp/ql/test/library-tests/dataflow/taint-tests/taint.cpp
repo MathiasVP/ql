@@ -999,3 +999,15 @@ void test_strsafe() {
 		sink(*dest); // clean
 	}
 }
+
+struct TaintInheritingContentObjectWithDestructor {
+	int flowFromObject;
+	~TaintInheritingContentObjectWithDestructor();
+};
+
+TaintInheritingContentObjectWithDestructor source(char);
+
+void test_TaintInheritingContent_temporary() {
+	sink(source(true).flowFromObject); // $ MISSING: ast,ir
+	sink(source('a').flowFromObject); // $ MISSING: ast,ir
+}
