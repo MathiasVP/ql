@@ -324,6 +324,20 @@ private module Cached {
     n = 0
   }
 
+  /** Holds if `node` should be an `IndirectInstruction` that maps `node.asExpr()` to `e`. */
+  private predicate exprNodeShouldBeIndirectInstruction(
+    IndirectInstruction node, Expr e, int n, int ind
+  ) {
+    not exprNodeShouldBeOperand(_, e, n) and
+    not exprNodeShouldBeIndirectOutNode(_, e, n) and
+    not exprNodeShouldBeIndirectOperand(_, e, n, _) and
+    exists(Instruction def |
+      ind > 0 and
+      node.hasInstructionAndIndirectionIndex(def, ind) and
+      convertedExprHasIndirection(def, e, n, ind)
+    )
+  }
+
   /** Holds if `node` should be an `IndirectInstruction` that maps `node.asIndirectExpr()` to `e`. */
   private predicate indirectExprNodeShouldBeIndirectInstruction(
     IndirectInstruction node, Expr e, int n, int indirectionIndex, int ind
@@ -368,6 +382,8 @@ private module Cached {
     ind = 0
     or
     exprNodeShouldBeIndirectOperand(_, e, n, ind)
+    or
+    exprNodeShouldBeIndirectInstruction(_, e, n, ind)
   }
 
   pragma[nomagic]
@@ -532,6 +548,14 @@ private module Cached {
 
     final override predicate hasConvertedExpr(Expr e, int n, int ind) {
       exprNodeShouldBeIndirectOperand(this, e, n, ind)
+    }
+  }
+
+  private class IndirectInstructionExprNode extends ExprNodeBase instanceof IndirectInstruction {
+    IndirectInstructionExprNode() { exprNodeShouldBeIndirectInstruction(this, _, _, _) }
+
+    final override predicate hasConvertedExpr(Expr e, int n, int ind) {
+      exprNodeShouldBeIndirectInstruction(this, e, n, ind)
     }
   }
 
