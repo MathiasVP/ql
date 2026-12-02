@@ -1008,6 +1008,6 @@ struct TaintInheritingContentObjectWithDestructor {
 TaintInheritingContentObjectWithDestructor source(char);
 
 void test_TaintInheritingContent_temporary() {
-	sink(source(true).flowFromObject); // $ MISSING: ast,ir
-	sink(source('a').flowFromObject); // $ MISSING: ast,ir
+	sink(source(true).flowFromObject); // $ ir MISSING: ast
+	sink(source('a').flowFromObject); // $ ir MISSING: ast
 }
