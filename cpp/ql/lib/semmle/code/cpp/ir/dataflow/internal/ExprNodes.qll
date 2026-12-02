@@ -243,7 +243,7 @@ private module Cached {
   private predicate exprNodeShouldBeOperand(OperandNode node, Expr e, int n) {
     not exprNodeShouldBeIndirectOperand(_, e, n) and
     exists(Instruction def |
-      unique( | | getAUse(def)) = node.getOperand() and
+      getExprOperand(def) = node.getOperand() and
       e = getConvertedResultExpression(def, n)
     )
   }
@@ -253,7 +253,7 @@ private module Cached {
     IndirectOperand node, Expr e, int n, int indirectionIndex
   ) {
     exists(Instruction def |
-      node.hasOperandAndIndirectionIndex(unique( | | getAUse(def)), indirectionIndex) and
+      node.hasOperandAndIndirectionIndex(getExprOperand(def), indirectionIndex) and
       e = getConvertedResultExpression(def, n)
     )
   }
@@ -261,6 +261,48 @@ private module Cached {
   /** Holds if `operand`'s definition is a `VariableAddressInstruction` whose variable is a temporary */
   private predicate isIRTempVariable(Operand operand) {
     operand.getDef().(VariableAddressInstruction).getIRVariable() instanceof IRTempVariable
+  }
+
+  /**
+   * Gets the operand that accesses the temporary whose address is computed by
+   * `def`, if `def` computes the address of a temporary and the address has a
+   * unique use besides initializing the temporary (and reusing it, see
+   * `isReuse`).
+   *
+   * When a class prvalue is the qualifier of a member function call or the
+   * object of a field access (such as `get()` in `get().f()` or `get().x`), IR
+   * construction stores the prvalue in a temporary `IRVariable`. The
+   * `VariableAddressInstruction` that computes the address of the temporary
+   * has the prvalue as its `getConvertedResultExpression` result, but it has
+   * two uses: the `StoreInstruction` that initializes the temporary, and the
+   * access. Only the access sees the temporary after it has been initialized.
+   * If the class has a destructor, the temporary is also reused as the
+   * qualifier of the destructor call.
+   *
+   * A prvalue that is bound to a reference parameter is also stored in a
+   * temporary, but the address of the temporary reaches the argument through
+   * conversions (such as the `CopyValueInstruction` for the `ReferenceToExpr`),
+   * and the last of these has the argument as its unique use.
+   */
+  private Operand getTemporaryAccessOperand(Instruction def) {
+    result =
+      unique(Operand op |
+        op = getAUse(def) and
+        not op = any(StoreInstruction store).getDestinationAddressOperand() and
+        not isReuse(op.getUse())
+      ) and
+    isIRTempVariable(result) and
+    not conversionFlow(result, _, _, _)
+  }
+
+  /**
+   * Gets the operand that uses the result of `def`. This is the unique use of
+   * `def`, or the access of a temporary (see `getTemporaryAccessOperand`).
+   */
+  private Operand getExprOperand(Instruction def) {
+    result = unique( | | getAUse(def))
+    or
+    result = getTemporaryAccessOperand(def)
   }
 
   /**
@@ -310,6 +352,13 @@ private module Cached {
       // `VariableAddressInstruction` map to the expression.
       isIndirectOperandOfArgument(node, operand, e, n) and
       irTempOperandConversionFlows(operand)
+    )
+    or
+    // Similarly, when a temporary is accessed (see `getTemporaryAccessOperand`),
+    // we have the indirection of the access map to the expression.
+    exists(Instruction def |
+      node.hasOperandAndIndirectionIndex(getTemporaryAccessOperand(def), 1) and
+      e = getConvertedResultExpression(def, n)
     )
   }
 
