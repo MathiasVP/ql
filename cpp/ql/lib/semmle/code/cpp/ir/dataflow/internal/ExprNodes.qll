@@ -16,6 +16,60 @@ private module Cached {
   }
 
   /**
+   * Holds if `instr` computes the result of a `ReuseExpr`, such as the
+   * qualifier of the destructor call that destroys a temporary object.
+   */
+  private predicate isReuse(Instruction instr) {
+    instr.getUnconvertedResultExpression() instanceof ReuseExpr
+  }
+
+  /**
+   * Holds if `op` is the operand of a reuse (see `isReuse`), and the reused
+   * value is also accessed elsewhere. For example, when a temporary object is
+   * the qualifier of a call, and is then reused as the qualifier of its
+   * destructor call.
+   */
+  private predicate isReuseOfAccessedValue(Operand op) {
+    isReuse(op.getUse()) and
+    exists(Operand other |
+      other = getAUse(op.getDef()) and
+      other != op and
+      not other = any(StoreInstruction store).getDestinationAddressOperand()
+    )
+  }
+
+  /**
+   * Holds if `opFrom` is the source operand of the `StoreInstruction` that
+   * initializes the temporary object of a `TemporaryObjectExpr`, and `instrTo`
+   * computes the address of the temporary, which represents the
+   * `TemporaryObjectExpr`.
+   */
+  private predicate initializesTemporaryObject(Operand opFrom, Instruction instrTo) {
+    exists(StoreInstruction store |
+      opFrom = store.getSourceValueOperand() and
+      instrTo = store.getDestinationAddress() and
+      instrTo.getConvertedResultExpression() =
+        IRConstruction::Raw::getTemporaryObjectInitializationStoreExpr(store)
+    )
+  }
+
+  /**
+   * Holds if `opFrom` flows to `instrTo` through a step that corresponds to a
+   * conversion in the AST.
+   *
+   * This is the case for conversion instructions, except for the reuse of a
+   * value that is accessed elsewhere (see `isReuseOfAccessedValue`). It is
+   * also the case for the initialization of a temporary object (see
+   * `initializesTemporaryObject`).
+   */
+  private predicate exprConversionFlow(Operand opFrom, Instruction instrTo) {
+    conversionFlow(opFrom, instrTo, false, false) and
+    not isReuseOfAccessedValue(opFrom)
+    or
+    initializesTemporaryObject(opFrom, instrTo)
+  }
+
+  /**
    * Gets the expression that should be returned as the result expression from `instr`.
    *
    * Note that this predicate may return multiple results in cases where a conversion belongs to a
@@ -23,7 +77,7 @@ private module Cached {
    */
   private Expr getConvertedResultExpression(Instruction instr, int n) {
     // Only fully converted instructions have a result for `asConvertedExpr`
-    not conversionFlow(unique(Operand op |
+    not exprConversionFlow(unique(Operand op |
         // The address operand of a `InitializeDynamicAllocationInstruction` is
         // special: we need to handle it during dataflow (since it's
         // effectively a store to an indirection), but it doesn't appear in
@@ -32,12 +86,12 @@ private module Cached {
         op = getAUse(instr) and not op = getAnInitializeDynamicAllocationInstructionAddress()
       |
         op
-      ), _, false, false) and
+      ), _) and
     result = getConvertedResultExpressionImpl(instr) and
     n = 0
     or
     // If the conversion also has a result then we return multiple results
-    exists(Operand operand | conversionFlow(operand, instr, false, false) |
+    exists(Operand operand | exprConversionFlow(operand, instr) |
       n = 1 and
       result = getConvertedResultExpressionImpl(operand.getDef())
       or
